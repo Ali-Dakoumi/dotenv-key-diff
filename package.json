@@ -22,7 +22,8 @@
   ],
   "scripts": {
     "test": "node --test",
-    "check": "npm test && node --check src/index.js && node --check bin/dotenv-diff.js && npm pack --dry-run"
+    "check": "npm test && node --check src/index.js && node --check bin/dotenv-diff.js && node --check scripts/preview-server.js && npm pack --dry-run",
+    "preview": "node scripts/preview-server.js"
   },
   "license": "MIT"
 }

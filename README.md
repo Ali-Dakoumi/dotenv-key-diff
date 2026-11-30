@@ -42,6 +42,16 @@ npm run check
 
 This runs the unit suite, checks JavaScript syntax, and verifies that the npm package tarball contains the expected files. There are no runtime or development dependencies.
 
+## Interactive playground
+
+Run the browser-only comparison playground with:
+
+```sh
+npm run preview
+```
+
+Open `http://localhost:4173`. The page imports the package source directly, compares only key names, and keeps all input in browser memory. The preview server only serves the playground page and library module; it does not expose the rest of the repository. The playground is included in the GitHub repository, not in the published npm package.
+
 ## License
 
 MIT
