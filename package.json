@@ -21,7 +21,8 @@
     "src/"
   ],
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "check": "npm test && node --check src/index.js && node --check bin/dotenv-diff.js && npm pack --dry-run"
   },
   "license": "MIT"
 }

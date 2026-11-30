@@ -37,8 +37,10 @@ console.log(result.missing) // ["PUBLIC_API_URL"]
 Requires Node.js 20 or newer. There are no runtime or development dependencies.
 
 ```sh
-npm test
+npm run check
 ```
+
+This runs the unit suite, checks JavaScript syntax, and verifies that the npm package tarball contains the expected files. There are no runtime or development dependencies.
 
 ## License
 
