@@ -1,0 +1,27 @@
+{
+  "name": "dotenv-key-diff",
+  "version": "0.1.0",
+  "description": "Compare .env keys with .env.example without exposing values",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "bin": {
+    "dotenv-key-diff": "./bin/dotenv-diff.js"
+  },
+  "files": [
+    "bin/",
+    "src/"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
