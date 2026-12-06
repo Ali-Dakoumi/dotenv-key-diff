@@ -82,17 +82,35 @@ test("CLI refuses existing examples unless explicitly forced", () => {
   })
 })
 
-test("CLI refuses to overwrite source and linked destinations", () => {
+test("CLI refuses to overwrite the source or a hard-linked destination", () => {
   withTempDirectory((directory) => {
     const source = join(directory, ".env")
     writeFileSync(source, "TOKEN=secret\n")
     linkSync(source, join(directory, "hardlink"))
-    symlinkSync(source, join(directory, "symlink"))
-    for (const destination of [".env", "hardlink", "symlink"]) {
+    for (const destination of [".env", "hardlink"]) {
       const result = runCli(directory, "--rebuild", "--force", "--example", destination)
       assert.equal(result.status, 2, destination)
       assert.equal(readFileSync(source, "utf8"), "TOKEN=secret\n")
     }
+  })
+})
+
+test("CLI refuses to overwrite a symbolic-link destination", (t) => {
+  withTempDirectory((directory) => {
+    const source = join(directory, ".env")
+    writeFileSync(source, "TOKEN=secret\n")
+    try {
+      symlinkSync(source, join(directory, "symlink"))
+    } catch (error) {
+      if (process.platform === "win32" && (error.code === "EPERM" || error.code === "EACCES")) {
+        t.skip("Creating symbolic links is not permitted on this Windows system")
+        return
+      }
+      throw error
+    }
+    const result = runCli(directory, "--rebuild", "--force", "--example", "symlink")
+    assert.equal(result.status, 2)
+    assert.equal(readFileSync(source, "utf8"), "TOKEN=secret\n")
   })
 })
 
