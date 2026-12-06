@@ -1,7 +1,7 @@
 {
   "name": "dotenv-key-diff",
-  "version": "0.1.0",
-  "description": "Compare .env keys with .env.example without exposing values",
+  "version": "0.2.0",
+  "description": "Compare and rebuild .env.example keys without exposing values",
   "type": "module",
   "engines": {
     "node": ">=20"

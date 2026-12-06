@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { linkSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -55,6 +55,55 @@ test("CLI emits JSON and succeeds when keys match", () => {
       shared: ["TOKEN"],
     })
     assert.doesNotMatch(result.stdout, /actual-secret/)
+  })
+})
+
+test("CLI rebuilds a new example with keys only", () => {
+  withTempDirectory((directory) => {
+    writeFileSync(join(directory, "local.env"), '# private\nexport TOKEN="secret"\nMULTI="a\nFAKE=secret\nz"\nTOKEN=duplicate\n')
+    const result = runCli(directory, "--rebuild", "--env", "local.env", "--example", "template.env")
+    assert.equal(result.status, 0)
+    assert.equal(readFileSync(join(directory, "template.env"), "utf8"), "TOKEN=\nMULTI=\n")
+    assert.doesNotMatch(result.stdout + result.stderr, /secret|private/)
+  })
+})
+
+test("CLI refuses existing examples unless explicitly forced", () => {
+  withTempDirectory((directory) => {
+    writeFileSync(join(directory, ".env"), "TOKEN=secret\n")
+    writeFileSync(join(directory, ".env.example"), "# keep me\nOLD=example\n")
+    const refused = runCli(directory, "--rebuild")
+    assert.equal(refused.status, 2)
+    assert.match(refused.stderr, /already exists/)
+    assert.equal(readFileSync(join(directory, ".env.example"), "utf8"), "# keep me\nOLD=example\n")
+    const forced = runCli(directory, "--rebuild", "--force")
+    assert.equal(forced.status, 0)
+    assert.equal(readFileSync(join(directory, ".env.example"), "utf8"), "TOKEN=\n")
+  })
+})
+
+test("CLI refuses to overwrite source and linked destinations", () => {
+  withTempDirectory((directory) => {
+    const source = join(directory, ".env")
+    writeFileSync(source, "TOKEN=secret\n")
+    linkSync(source, join(directory, "hardlink"))
+    symlinkSync(source, join(directory, "symlink"))
+    for (const destination of [".env", "hardlink", "symlink"]) {
+      const result = runCli(directory, "--rebuild", "--force", "--example", destination)
+      assert.equal(result.status, 2, destination)
+      assert.equal(readFileSync(source, "utf8"), "TOKEN=secret\n")
+    }
+  })
+})
+
+test("CLI rejects empty sources and incompatible rebuild options", () => {
+  withTempDirectory((directory) => {
+    writeFileSync(join(directory, ".env"), "# no variables\n")
+    writeFileSync(join(directory, ".env.example"), "KEEP=example\n")
+    assert.equal(runCli(directory, "--rebuild", "--force").status, 2)
+    assert.equal(readFileSync(join(directory, ".env.example"), "utf8"), "KEEP=example\n")
+    assert.equal(runCli(directory, "--rebuild", "--json").status, 2)
+    assert.equal(runCli(directory, "--force").status, 2)
   })
 })
 

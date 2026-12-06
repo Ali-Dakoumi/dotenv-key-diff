@@ -6,4 +6,6 @@ export type EnvComparison = {
 
 export function parseEnvKeys(source: string): string[]
 
+export function rebuildEnvExample(envSource: string): string
+
 export function compareEnv(exampleSource: string, envSource: string): EnvComparison
