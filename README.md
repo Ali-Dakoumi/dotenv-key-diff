@@ -17,10 +17,23 @@ npx dotenv-key-diff --json
 
 Exit codes: `0` when keys match, `1` when keys are missing or extra, and `2` when an option or file is invalid. The tool compares key names only; it does not validate values or load them into your process.
 
+## Rebuild an example file
+
+Generate an example from your local environment file, with every value blank:
+
+```sh
+npx dotenv-key-diff --rebuild
+npx dotenv-key-diff --rebuild --env .env.local --example .env.example
+```
+
+The command creates the example only if it does not already exist. To replace an existing example, first back it up, then use `--rebuild --force`. Rebuilding replaces the entire file: existing comments, example values, and keys not in the source are removed. It refuses to overwrite the input file or a symbolic-link destination, and refuses an input with no valid keys. It never copies values or comments from the input. Key names themselves may reveal sensitive information, so review the generated file before committing it.
+
+`--json` applies only to comparison; it cannot be combined with `--rebuild`. Rebuild exits with `0` on success or `2` on invalid arguments or file errors.
+
 ## Use it as a library
 
 ```js
-import { compareEnv, parseEnvKeys } from "dotenv-key-diff"
+import { compareEnv, parseEnvKeys, rebuildEnvExample } from "dotenv-key-diff"
 
 const result = compareEnv(
   "DATABASE_URL=\nPUBLIC_API_URL=\n",
@@ -30,7 +43,7 @@ const result = compareEnv(
 console.log(result.missing) // ["PUBLIC_API_URL"]
 ```
 
-`compareEnv(exampleSource, envSource)` returns `missing`, `extra`, and `shared` key arrays. `parseEnvKeys(source)` returns unique valid environment variable names in the order they first appear. Blank lines, comments, and malformed assignments are ignored; `export KEY=value` is supported.
+`compareEnv(exampleSource, envSource)` returns `missing`, `extra`, and `shared` key arrays. `parseEnvKeys(source)` returns unique valid environment variable names in the order they first appear. Blank lines, comments, and malformed assignments are ignored; `export KEY=value` and multiline quoted values are supported. `rebuildEnvExample(source)` returns a string of unique `KEY=` lines, or an empty string when there are no keys. It does not write files.
 
 ## Development
 

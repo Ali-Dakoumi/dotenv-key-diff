@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { compareEnv, parseEnvKeys } from "../src/index.js"
+import { compareEnv, parseEnvKeys, rebuildEnvExample } from "../src/index.js"
 
 test("parses keys, comments, exports, and Windows line endings", () => {
   const source = "# comment\r\nexport API_URL=https://example.test\r\nTOKEN =\"secret\"\r\nAPI_URL=overridden\r\nnot-a-key line\r\n"
@@ -28,6 +28,19 @@ test("reports missing, extra, and shared keys in source order", () => {
     extra: ["EXTRA"],
     shared: ["FIRST", "SHARED"],
   })
+})
+
+test("rebuilds unique keys with blank values and no comments or secrets", () => {
+  const source = '\uFEFF# private comment\r\nexport TOKEN="very-secret"\r\nTOKEN=another\r\nPORT=3000\r\nINVALID-KEY=secret\r\n'
+  assert.equal(rebuildEnvExample(source), "TOKEN=\nPORT=\n")
+  assert.equal(rebuildEnvExample("# nothing here\n"), "")
+  assert.throws(() => rebuildEnvExample(null), TypeError)
+})
+
+test("does not interpret lines inside multiline quoted values as keys", () => {
+  const source = 'CERT="first line\nFAKE=secret\nlast line"\nNEXT=real\n'
+  assert.deepEqual(parseEnvKeys(source), ["CERT", "NEXT"])
+  assert.equal(rebuildEnvExample(source), "CERT=\nNEXT=\n")
 })
 
 test("does not treat values or duplicate keys as differences", () => {

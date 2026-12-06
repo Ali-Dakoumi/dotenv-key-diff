@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises"
-import { compareEnv } from "../src/index.js"
+import { randomUUID } from "node:crypto"
+import { lstat, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
+import { basename, dirname, join, resolve } from "node:path"
+import { compareEnv, rebuildEnvExample } from "../src/index.js"
 
 const usage = `Usage: dotenv-key-diff [options]
 
@@ -10,15 +12,17 @@ Options:
   --example <path>  Template file (default: .env.example)
   --env <path>      Local environment file (default: .env)
   --json            Print a machine-readable JSON report
+  --rebuild         Create an example file with blank values from the env file
+  --force           Replace an existing example file (only with --rebuild)
   --help            Show this help
 
 Exit codes:
-  0  Keys match
+  0  Keys match, or example rebuilt
   1  Missing or extra keys found
-  2  Invalid arguments or files could not be read`
+  2  Invalid arguments or file operation failed`
 
 function parseArgs(args) {
-  const options = { example: ".env.example", env: ".env", json: false, help: false }
+  const options = { example: ".env.example", env: ".env", json: false, rebuild: false, force: false, help: false }
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]
@@ -32,6 +36,10 @@ function parseArgs(args) {
       index += 1
     } else if (arg === "--json") {
       options.json = true
+    } else if (arg === "--rebuild") {
+      options.rebuild = true
+    } else if (arg === "--force") {
+      options.force = true
     } else if (arg === "--help" || arg === "-h") {
       options.help = true
     } else {
@@ -39,7 +47,51 @@ function parseArgs(args) {
     }
   }
 
+  if (options.force && !options.rebuild) throw new Error("--force requires --rebuild")
+  if (options.rebuild && options.json) throw new Error("--json cannot be combined with --rebuild")
+
   return options
+}
+
+async function rebuild(options) {
+  const source = await readFile(options.env, "utf8")
+  const example = rebuildEnvExample(source)
+  if (!example) throw new Error("No valid keys found in the environment file; nothing was written")
+  if (resolve(options.env) === resolve(options.example)) {
+    throw new Error("The input and example paths must be different")
+  }
+
+  if (!options.force) {
+    try {
+      await writeFile(options.example, example, { flag: "wx", mode: 0o600 })
+    } catch (error) {
+      if (error.code === "EEXIST") throw new Error("Example already exists; back it up and use --force to replace it")
+      throw error
+    }
+  } else {
+    const sourceStats = await stat(options.env)
+    try {
+      const destination = await lstat(options.example)
+      if (destination.isSymbolicLink()) throw new Error("Refusing to replace a symbolic-link destination")
+      if (!destination.isFile()) throw new Error("Example destination must be a regular file")
+      if (sourceStats.dev === destination.dev && sourceStats.ino === destination.ino) {
+        throw new Error("The input and example paths refer to the same file")
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error
+    }
+
+    const temporary = join(dirname(resolve(options.example)), `.${basename(options.example)}.${randomUUID()}.tmp`)
+    try {
+      await writeFile(temporary, example, { flag: "wx", mode: 0o600 })
+      await rename(temporary, options.example)
+    } finally {
+      await unlink(temporary).catch((error) => {
+        if (error.code !== "ENOENT") throw error
+      })
+    }
+  }
+  process.stdout.write(`Rebuilt ${options.example} with blank values.\n`)
 }
 
 async function main(args) {
@@ -55,6 +107,16 @@ async function main(args) {
   if (options.help) {
     process.stdout.write(`${usage}\n`)
     return 0
+  }
+
+  if (options.rebuild) {
+    try {
+      await rebuild(options)
+      return 0
+    } catch (error) {
+      process.stderr.write(`dotenv-key-diff: ${error.message}\n`)
+      return 2
+    }
   }
 
   let exampleSource
